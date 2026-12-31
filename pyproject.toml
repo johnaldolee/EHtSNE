@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ehtsne"
+version = "0.1.0"
+description = "Early hierarchization for t-SNE, UMAP, and other methods of neighbor embedding"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "John A. Lee" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.22", "scipy>=1.8", "scikit-learn>=1.2"]
+keywords = ["dimensionality reduction", "neighbor embedding", "t-SNE", "UMAP", "initialization", "early exaggeration"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Intended Audience :: Science/Research",
+]
+
+[project.optional-dependencies]
+opentsne = ["openTSNE>=1.0"]
+torchdr = ["torchdr>=0.5"]
+umap = ["umap-learn>=0.6"]
+test = ["pytest"]
+examples = ["matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

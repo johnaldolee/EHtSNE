@@ -1,0 +1,21 @@
+# Compiled binaries (rebuild with matlab/build_mex.m)
+*.mex
+*.mexmaci64
+*.mexa64
+*.mexw64
+*.o
+*.obj
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+
+# OS / editors
+.DS_Store
+*.asv
+octave-workspace

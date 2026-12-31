@@ -41,8 +41,7 @@ cnt = 0; % operation count
 
 % return if nothing to do
 if R<=1
-    y = [y;y;y];
-    i = [i,i,i];
+    mid = double(M);
     return
 end
 
@@ -58,6 +57,12 @@ end
 for j = 1:size(x,2)
     tmp = y(idx(j),j); y(idx(j),j) = y(end,j); y(end,j) = tmp;
     tmp = i(idx(j),j); i(idx(j),j) = i(end,j); i(end,j) = tmp;
+end
+
+% nothing more to do for 2 or 3 rows (min and max are in place)
+if R<=3
+    mid = double(M);
+    return
 end
 
 % for each column
