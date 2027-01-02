@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      # Tests of the optional backends are skipped if they are not installed.
+      - run: pip install -e ".[test,opentsne,umap]"
+      - run: pytest -q
+
+  octave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install Octave
+        run: sudo apt-get update && sudo apt-get install -y octave octave-dev
+      - run: pip install -e ".[test]"
+      - name: Without MEX, and agreement with Python
+        run: |
+          octave --no-gui --eval "addpath('matlab/tests'); test_ehtsne"
+          pytest -q tests/test_octave.py
+      - name: With MEX
+        run: octave --no-gui --eval "addpath('matlab'); build_mex; addpath('matlab/tests'); test_ehtsne"

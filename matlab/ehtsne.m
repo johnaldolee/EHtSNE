@@ -15,13 +15,29 @@ function [Y,T,E,Ys,Xs] = ehtsne(X,pxt,itr,dof,shw,own,reg)
 %   itr: number of iterations
 %   dof: degrees of freedom for the Student t hyperbolic function
 %   shw: display scatter plots with intermediary results
-%   own: calls basictsne instead of tsne (exact & B-H dep.on size)
+%   own: selects the t-SNE that does the actual work
+%        false: 'tsne' of the Matlab Statistics toolbox (exact or Barnes-Hut
+%               depending on size); replaced with basictsne if unavailable,
+%               as in Octave
+%        true : basictsne (exact, inherits momenta from level to level)
+%        function handle: any other method of neighbor embedding, called as
+%               [Y,E] = own(X,Y0,pxt,itr)
+%               with X the data, Y0 the initial coordinates, pxt the
+%               perplexity, itr the number of iterations, and E the final
+%               cost (a scalar, or NaN); it must start from Y0 as is and run
+%               without early exaggeration
 %   reg: NEW (hidden)(works for own basictsne only)
 % Outputs:
 %   Y  : embedding coordinates
 %   T  : space partitioning binary tree (obtained with binatree)
 %   E  : energies (KL divergence values for all development stages)
 %   Ys : cell array of intermediate embeddings
+%   Xs : cell array of intermediate data subsets
+%
+% Reference:
+%   J.A. Lee et al. Improving on early exaggeration in t-SNE: early
+%   hierarchization better preserves global structure. Neurocomputing 2025.
+%   https://doi.org/10.1016/j.neucom.2025.131882
 %
 % Copyright John A. Lee, August 9, 2025.
 
@@ -34,10 +50,21 @@ if nargin<2, pxt = 30; end
 
 % sizes
 [nbr,dim] = size(X);
+if nbr<4, error('ehtsne: at least 4 points are required'); end
+
+% which t-SNE?
+custom = isa(own,'function_handle');
+if ~custom && ~own && ~hastsne()
+    warning('ehtsne:notsne','Matlab ''tsne'' is not available: using basictsne instead (exact, quadratic).');
+    own = true;
+end
+if (custom || ~own) && (dof~=1 || any(reg~=0))
+    warning('ehtsne:ignored','Arguments dof and reg are taken into account by basictsne only.');
+end
 
 % PCA
 Xc = bsxfun(@minus, X, mean(X,1));
-[U,S] = svds(Xc,min(dim,64));
+[U,S] = svds(Xc,min([nbr,dim,64]));
 X = U*S; % X gets modified
 dim = size(X,2);
 
@@ -45,15 +72,8 @@ dim = size(X,2);
 T = binatree(X,1);
 
 % determine prototype index for each tree branch
-ptt = zeros(size(T.P,1),1);
-for t = 2:size(T.P,1)
-    v = T.P{t};
-    Xt = X(v,:);
-    aXt = mean(Xt);
-    d = sum(bsxfun(@minus,Xt,aXt).^2,2);
-    [~,i] = min(d);
-    ptt(t) = v(i);
-end
+% (point closest to the average, already found while building the tree)
+ptt = T.B(:,2);
 
 pw2 = T.pw2; %log2(size(T.P,1)/2);
 if nargout>3
@@ -108,7 +128,9 @@ for p = 2:pw2+1
     scl = 1/4; %1/4; %1/2; %1/sqrt(2);
     % scl = 1e-4/sqrt(sum(var(Yp,[],1)));
     disp([sprintf('%4i/%4i: ',[size(Xp,1),nbr]),sprintf('perp.= %f',pp)]);
-    if own
+    if custom
+        [Yp,Ep] = own(Xp,scl*Yp,pp,itr);
+    elseif own
         alr = false;
         [Yp,Ep,M1p,M2p] = basictsne(Xp,scl*Yp,2,pp,{itr,scl*M1p,scl^2*M2p},dof,[1,0],shw,reg,alr); % run t-SNE w/o EE !
         %[Yp,Ep,M1p,M2p] = basictsne(Xp,scl*Yp,2,pp,{itr,scl*Mp,scl^2*M2p},dof,[4,1/5],shw,alr); % run t-SNE w/ EE ...
@@ -134,3 +156,11 @@ for p = 2:pw2+1
 end
 
 Y(I,:) = Yp;
+
+function b = hastsne()
+% true if 'tsne' is the one of the Matlab Statistics toolbox
+% (other functions with the same name have other arguments)
+b = false;
+if exist('OCTAVE_VERSION','builtin')==0 && exist('tsne','file')==2
+    b = ~isempty(strfind(which('tsne'),fullfile('toolbox','stats')));
+end
